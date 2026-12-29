@@ -5,7 +5,11 @@ import CourseList from './CourseList';
 jest.mock('./firebase', () => ({ db: {} }));
 jest.mock('firebase/firestore', () => {
   const docs = {
-    courses: [{ id: 'c1', data: () => ({ courseName: 'Test', targetGrade: '1-1', sectionInfo: { total: 4 }, languageMap: { 1: '한국어', 2: '영어', 3: '중국어' } }) }],
+    courses: [
+      { id: 'c2', data: () => ({ courseName: '경영통계 (Business Statistics)', department: 'AI경영학과' }) },
+      { id: 'c3', data: () => ({ courseName: '중급 회계 ', department: '융합경영학부 경영학전공' }) },
+      { id: 'c4', data: () => ({ courseName: '표에없는과목', department: 'Global Convergence Management' }) },
+      { id: 'c1', data: () => ({ courseName: 'Test', targetGrade: '1-1', sectionInfo: { total: 4 }, languageMap: { 1: '한국어', 2: '영어', 3: '중국어' } }) }],
     professors: [],
   };
   return {
@@ -23,7 +27,7 @@ test.each([
 ])('%s 화면에서 분반 강의언어 배지가 번역된다', (flag, labels) => {
   render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
   fireEvent.click(screen.getByText(flag));
-  labels.forEach((l) => expect(screen.getByText(l)).toBeInTheDocument());
+  labels.forEach((l) => expect(screen.getAllByText(l).length).toBeGreaterThan(0));
 });
 
 test('US 화면에서도 언어 필터(EN)가 그대로 동작한다', () => {
@@ -32,4 +36,26 @@ test('US 화면에서도 언어 필터(EN)가 그대로 동작한다', () => {
   fireEvent.click(screen.getByText('EN'));
   expect(screen.getByText('English')).toBeInTheDocument();
   expect(screen.queryByText('Korean')).toBeNull();
+});
+
+test('US 화면에서 과목명·학과명이 영문으로, 한글명은 작게 함께 표시된다', () => {
+  render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
+  fireEvent.click(screen.getByText('🇺🇸'));
+  const heads = screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
+  expect(heads).toEqual(expect.arrayContaining(['Business Statistics', 'Intermediate Accounting', '표에없는과목', 'Test']));
+  expect(screen.getByText('경영통계')).toBeInTheDocument();
+  expect(screen.getByText('중급 회계')).toBeInTheDocument();
+  expect(screen.getAllByText('표에없는과목')).toHaveLength(1);
+  // 학과: 드롭다운 + 카드 배지
+  expect(screen.getAllByText('AI Business Management')).toHaveLength(2);
+  // 학과 필터는 DB 값으로 계속 동작
+  fireEvent.change(screen.getByDisplayValue('All'), { target: { value: 'AI경영학과' } });
+  expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(1);
+});
+
+test('KR 화면의 과목명·학과명은 그대로다', () => {
+  render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
+  expect(screen.getByText('경영통계 (Business Statistics)')).toBeInTheDocument();
+  expect(screen.getAllByText('AI경영학과')).toHaveLength(2);
+  expect(screen.queryByText('Business Statistics')).toBeNull();
 });

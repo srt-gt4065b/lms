@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { collection, onSnapshot, doc, updateDoc, arrayUnion, arrayRemove, query } from 'firebase/firestore'; // orderBy 제거 (클라이언트 정렬 사용)
 import { db } from './firebase';
+import { findCourseEn, deptEn } from './englishNames';
 
 // props에 semesterId 추가
 const CourseList = ({ onNavigate, semesterId }) => {
@@ -20,6 +21,10 @@ const CourseList = ({ onNavigate, semesterId }) => {
     CN: { title: "授课申请", profName: "教授姓名", selectPlace: "-- 请选择 --", filterDept: "学科筛选", filterLang: "授课语言", all: "全部", korean: "韩语", english: "英语", chinese: "中文", grade: "年级", credit: "学分", est: "预计", students: "人", noDesc: "暂无说明。", section: "分班", applicant: "申请人", cancel: "取消 X", apply: "+ 申请", noResult: "未找到课程。", alertNoName: "请先选择您的姓名！", unknown: "未定" }
   };
   const ui = t[uiLang]; 
+
+  // US 화면에서만 영문명으로 표시 (DB 값은 바꾸지 않음)
+  const deptLabel = (dept) => uiLang === "EN" ? deptEn(dept) : dept;
+  const courseLabel = (name) => (uiLang === "EN" && findCourseEn(name)) || { en: name, ko: null };
 
   const handleAdminAccess = () => {
     const password = prompt("🔐 관리자 비밀번호:");
@@ -145,7 +150,7 @@ const CourseList = ({ onNavigate, semesterId }) => {
         <div>
           <span style={{ fontWeight: 'bold' }}>🏫 {ui.filterDept}: </span>
           <select value={selectedDept} onChange={(e) => setSelectedDept(e.target.value)} style={{ padding: '6px', borderRadius: '4px', border: '1px solid #ddd' }}>
-            {allDepartments.map(dept => <option key={dept} value={dept}>{dept==="ALL"?ui.all:dept}</option>)}
+            {allDepartments.map(dept => <option key={dept} value={dept}>{dept==="ALL"?ui.all:deptLabel(dept)}</option>)}
           </select>
         </div>
         <div>
@@ -176,7 +181,7 @@ const CourseList = ({ onNavigate, semesterId }) => {
             {/* 상단: 학과 + 학년 배지 */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
                 <span style={{ fontSize: '0.75em', color: '#666', background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>
-                    {lecture.department}
+                    {deptLabel(lecture.department)}
                 </span>
                 
                 {/* 학년 배지 표시 (데이터 없어도 '미정'으로 표시 안 함, 있으면 표시) */}
@@ -187,7 +192,9 @@ const CourseList = ({ onNavigate, semesterId }) => {
                         background: getGradeBadgeColor(lecture.grade), 
                         padding: '2px 6px', 
                         borderRadius: '4px',
-                        fontWeight: 'bold'
+                        fontWeight: 'bold',
+                        whiteSpace: 'nowrap',
+                        marginLeft: '6px'
                     }}>
                         {lecture.grade}{ui.grade}
                     </span>
@@ -195,8 +202,13 @@ const CourseList = ({ onNavigate, semesterId }) => {
             </div>
 
             <h3 style={{ margin: '0 0 5px 0', color: '#333', fontSize: '1.1rem', lineHeight: '1.3', wordBreak: 'keep-all' }}>
-                {lecture.courseName}
+                {courseLabel(lecture.courseName).en}
             </h3>
+            {courseLabel(lecture.courseName).ko && (
+                <div style={{ margin: '0 0 5px 0', color: '#777', fontSize: '0.8em', wordBreak: 'keep-all' }}>
+                    {courseLabel(lecture.courseName).ko}
+                </div>
+            )}
             
             <p style={{ color: '#666', fontSize: '0.85em', margin: '0 0 10px 0' }}>
                 {lecture.credits}{ui.credit} | {ui.est} {lecture.estStudents}{ui.students}
