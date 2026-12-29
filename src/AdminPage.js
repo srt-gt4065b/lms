@@ -1,244 +1,341 @@
-// src/AdminPage.js
-import React, { useEffect, useState } from 'react';
-import { collection, onSnapshot, doc, updateDoc, addDoc, deleteDoc, query, orderBy, writeBatch } from 'firebase/firestore';
+import React, { useState, useEffect } from 'react';
+import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, query, orderBy } from 'firebase/firestore';
 import { db } from './firebase';
-import Papa from 'papaparse'; // CSV 파싱 라이브러리 (npm install papaparse)
 
-const AdminPage = () => {
-  const [lectures, setLectures] = useState([]);
+// 학과 목록 (필요시 추가/수정하세요)
+const DEPARTMENTS = [
+  "AI경영학과",
+  "Global Convergence Management",
+  "융합경영학부 경영학전공",
+  "융합경영학부 회계세무전공",
+  "융합경영학부 글로벌비즈니스전공",
+  "AI소프트웨어학과",
+  "교양/공통"
+];
+
+const AdminPage = ({ semesterId }) => {
+  const [courses, setCourses] = useState([]);
   const [professors, setProfessors] = useState([]);
-  const [isUploading, setIsUploading] = useState(false);
 
-  // 입력 폼 상태변수
-  const [newProfName, setNewProfName] = useState("");
-  const [newCourse, setNewCourse] = useState({
-    grade: "1-1", department: "Global Convergence Management", name: "", credit: "3", hours: "3", estStudents: 40
-  });
+  // --- 1. 신규 강의 개설용 상태 (입력 폼) ---
+  const [newCourseName, setNewCourseName] = useState("");
+  const [newDept, setNewDept] = useState(DEPARTMENTS[0]); // 기본값 첫번째 학과
+  const [newGrade, setNewGrade] = useState("1-1");
+  const [newCredits, setNewCredits] = useState("3");
+  const [newSections, setNewSections] = useState("1"); // 기본 분반 수
 
-  const languages = ["한국어", "영어", "중국어"]; 
+  // --- 2. 수정 모드 상태 ---
+  const [editingId, setEditingId] = useState(null); // 현재 수정 중인 강의 ID
+  const [editForm, setEditForm] = useState({}); // 수정 중인 데이터 임시 저장
 
+  // 데이터 불러오기
   useEffect(() => {
-    // 1. 강의 목록 가져오기
-    const coursesRef = collection(db, "semesters", "2026_spring", "courses");
-    const unsubCourses = onSnapshot(coursesRef, (snapshot) => {
-      const lectureData = snapshot.docs.map(doc => {
-        const data = doc.data();
-        return {
-          id: doc.id,
-          grade: data.targetGrade,
-          department: data.department || "-",
-          name: data.courseName,
-          credit: `${data.credits} / ${data.hours}`,
-          estStudents: data.estStudents || 0,
-          totalSections: data.sectionInfo?.total || 1,
-          languageMap: data.languageMap || {},
-          applicants: data.applicants || {}
-        };
-      });
-      // 정렬: 학년순 -> 학과순
-      lectureData.sort((a, b) => a.grade.localeCompare(b.grade) || a.department.localeCompare(b.department));
-      setLectures(lectureData);
+    // 강의 목록 리스너
+    const q = query(collection(db, "semesters", semesterId, "courses"), orderBy("department"), orderBy("courseName"));
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+      setCourses(list);
     });
 
-    // 2. 교수님 목록 가져오기
+    // 교수진 목록 리스너 (교수 관리용)
     const profRef = collection(db, "professors");
-    const q = query(profRef, orderBy("name"));
-    const unsubProf = onSnapshot(q, (snapshot) => {
-      const profList = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
-      setProfessors(profList);
+    const unsubProf = onSnapshot(query(profRef, orderBy("name")), (snap) => {
+      setProfessors(snap.docs.map(d => ({ id: d.id, ...d.data() })));
     });
 
-    return () => {
-      unsubCourses();
-      unsubProf();
+    return () => { unsub(); unsubProf(); };
+  }, [semesterId]);
+
+
+  // --- 기능 1: 신규 강의 개설 (필수 입력사항 반영) ---
+  const handleAddCourse = async () => {
+    if (!newCourseName.trim()) {
+      alert("과목명을 입력해주세요!");
+      return;
+    }
+
+    // 초기 분반 설정 (기본값: 영어)
+    const initialLangMap = {};
+    const initialApplicants = {};
+    const count = parseInt(newSections);
+    
+    for(let i=1; i<=count; i++) {
+        initialLangMap[i] = "영어"; // 기본 언어
+        initialApplicants[i] = [];
+    }
+
+    const newDoc = {
+      courseName: newCourseName,
+      department: newDept,
+      targetGrade: newGrade,
+      credits: newCredits,
+      sectionInfo: { total: count },
+      languageMap: initialLangMap,
+      applicants: initialApplicants,
+      description: "", // 설명은 나중에 수정
+      createdAt: new Date()
     };
-  }, []);
 
-  // --- 기능 0: CSV 일괄 업로드 (New!) ---
-  const handleCsvUpload = (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
+    try {
+      await addDoc(collection(db, "semesters", semesterId, "courses"), newDoc);
+      alert(`[${newCourseName}] 과목이 개설되었습니다.`);
+      setNewCourseName(""); // 입력창 초기화
+    } catch (e) {
+      console.error(e);
+      alert("개설 중 오류가 발생했습니다.");
+    }
+  };
 
-    setIsUploading(true);
 
-    Papa.parse(file, {
-      header: true, // 첫 줄을 제목으로 인식
-      skipEmptyLines: true, // 빈 줄 무시
-      encoding: "UTF-8", // 한글 깨짐 방지 핵심!
-      complete: async (results) => {
-        try {
-          const jsonData = results.data;
-          
-          // 데이터가 비었으면 중단
-          if (jsonData.length === 0) {
-            alert("데이터가 없거나 형식이 잘못되었습니다.");
-            setIsUploading(false);
-            return;
-          }
-
-          // 병합된 셀(빈칸) 채우기용 변수
-          let lastDept = "";
-          let lastGrade = "";
-
-          const batch = writeBatch(db);
-          let count = 0;
-
-          jsonData.forEach((row) => {
-            // 1. 빈칸 채우기 (엑셀의 '셀 병합' 효과 내기)
-            if (row['학과'] && row['학과'].trim() !== "") lastDept = row['학과'];
-            if (row['학년'] && row['학년'].trim() !== "") lastGrade = row['학년'];
-
-            // 2. 필수 데이터 확인
-            if (!row['과목명']) return;
-
-            // 3. 데이터 정제 및 객체 생성
-            const courseData = {
-              department: row['학과'] || lastDept,
-              targetGrade: String(row['학년'] || lastGrade),
-              courseName: row['과목명'],
-              credits: Number(row['학점'] || 3),
-              hours: Number(row['시수'] || 3),
-              estStudents: Number(row['예상 학생 수'] || 0),
-              description: row['과목개요'] || "Major",
-              sectionInfo: { total: Number(row['예상분반수'] || 1) },
-              prevProfInfo: { name: row['작년 담당교수'] || "", note: "" },
-              languageMap: { "1": "영어" }, // 기본값 영어 (나중에 변경 가능)
-              applicants: {},
-              createdAt: new Date()
-            };
-
-            const newDocRef = doc(collection(db, "semesters", "2026_spring", "courses"));
-            batch.set(newDocRef, courseData);
-            count++;
-          });
-
-          await batch.commit();
-          alert(`성공! 총 ${count}개의 강의가 등록되었습니다.`);
-
-        } catch (error) {
-          console.error("CSV Upload Error:", error);
-          alert("업로드 중 오류 발생. 콘솔을 확인하세요.");
-        } finally {
-          setIsUploading(false);
-          e.target.value = ""; // 파일 입력 초기화
-        }
-      },
-      error: (error) => {
-        console.error("CSV Parse Error:", error);
-        alert("CSV 파일을 읽는 중 오류가 발생했습니다.");
-        setIsUploading(false);
-      }
+  // --- 기능 2: 기존 강의 수정 (Edit Mode) ---
+  
+  // (1) 수정 버튼 클릭 시 -> 해당 줄을 입력창으로 변환
+  const startEditing = (course) => {
+    setEditingId(course.id);
+    setEditForm({
+      courseName: course.courseName,
+      department: course.department,
+      targetGrade: course.targetGrade,
+      credits: course.credits
     });
   };
 
-  // --- 기존 기능들 (교수 추가, 강의 개설, 수정) ---
-  const handleAddProfessor = async () => {
-    if (!newProfName.trim()) return;
-    await addDoc(collection(db, "professors"), { name: newProfName });
+  // (2) 저장 버튼 클릭 시 -> DB 업데이트
+  const saveEditing = async (id) => {
+    try {
+      await updateDoc(doc(db, "semesters", semesterId, "courses", id), {
+        courseName: editForm.courseName,
+        department: editForm.department,
+        targetGrade: editForm.targetGrade,
+        credits: editForm.credits
+      });
+      setEditingId(null); // 수정 모드 종료
+    } catch (e) {
+      alert("수정 실패: " + e.message);
+    }
+  };
+
+  // (3) 삭제 기능
+  const handleDeleteCourse = async (id) => {
+    if(window.confirm("정말 이 강의를 삭제하시겠습니까? (신청 데이터도 모두 삭제됩니다)")) {
+      await deleteDoc(doc(db, "semesters", semesterId, "courses", id));
+    }
+  };
+
+  // --- 기능 3: 분반/언어 설정 변경 (기존 기능 유지) ---
+  const updateSectionCount = async (id, currentTotal, change) => {
+    const newTotal = currentTotal + change;
+    if (newTotal < 1) return;
+    await updateDoc(doc(db, "semesters", semesterId, "courses", id), {
+      "sectionInfo.total": newTotal
+    });
+  };
+
+  const updateLanguage = async (course, section, newLang) => {
+    const key = `languageMap.${section}`;
+    await updateDoc(doc(db, "semesters", semesterId, "courses", course.id), {
+      [key]: newLang
+    });
+  };
+
+  // --- 교수진 추가/삭제 (상단 영역) ---
+  const [newProfName, setNewProfName] = useState("");
+  const addProfessor = async () => {
+    if(!newProfName.trim()) return;
+    await addDoc(collection(db, "professors"), { name: newProfName, responsibility: 9 });
     setNewProfName("");
   };
-
-  const handleDeleteProfessor = async (id) => {
-    if (window.confirm("정말 삭제하시겠습니까?")) {
+  const deleteProfessor = async (id) => {
+    if(window.confirm("교수님을 삭제하시겠습니까?")) {
       await deleteDoc(doc(db, "professors", id));
     }
   };
 
-  const handleAddCourse = async () => {
-    if (!newCourse.name) { alert("과목명을 입력하세요"); return; }
-    await addDoc(collection(db, "semesters", "2026_spring", "courses"), {
-      targetGrade: newCourse.grade,
-      department: newCourse.department,
-      courseName: newCourse.name,
-      credits: Number(newCourse.credit),
-      hours: Number(newCourse.hours),
-      estStudents: Number(newCourse.estStudents),
-      sectionInfo: { total: 1 },
-      applicants: {},
-      languageMap: { "1": "영어" },
-      description: "Major",
-      createdAt: new Date()
-    });
-    setNewCourse({ ...newCourse, name: "" });
-    alert("새 과목이 개설되었습니다!");
-  };
-
-  const handleEstStudentsChange = async (docId, val) => updateDoc(doc(db, "semesters", "2026_spring", "courses", docId), { estStudents: Number(val) });
-  const handleSectionCountChange = async (docId, val) => updateDoc(doc(db, "semesters", "2026_spring", "courses", docId), { "sectionInfo.total": Number(val) });
-  const handleLanguageChange = async (docId, secIdx, val) => updateDoc(doc(db, "semesters", "2026_spring", "courses", docId), { [`languageMap.${secIdx}`]: val });
-
   return (
-    <div style={{ padding: '20px', fontFamily: 'sans-serif', backgroundColor: '#fff3e0', minHeight: '100vh' }}>
-      <header style={{ marginBottom: '20px', padding: '20px', backgroundColor: '#ff9800', color: 'white', borderRadius: '8px', display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-        <h2 style={{ margin: 0 }}>🛠️ 관리자 모드 (CSV 지원)</h2>
-        <div style={{ backgroundColor: 'white', padding: '10px', borderRadius: '5px', display:'flex', alignItems:'center', gap:'10px' }}>
-            <span style={{color: '#333', fontWeight:'bold', fontSize:'0.9rem'}}>📊 CSV 업로드: </span>
-            <input 
-              type="file" 
-              accept=".csv" 
-              onChange={handleCsvUpload} 
-              disabled={isUploading}
-              style={{ fontSize: '0.9rem' }}
-            />
-            {isUploading && <span style={{color:'red', fontWeight:'bold'}}>업로드 중...</span>}
-        </div>
-      </header>
-
-      {/* 교수진 관리 및 신규 강의 개설 섹션은 동일하므로 생략 없이 위 코드에 포함됨 */}
-      <div style={{ marginBottom: '20px', padding: '20px', backgroundColor: 'white', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-        <h3 style={{ marginTop: 0, color: '#e65100' }}>👥 교수진 관리</h3>
+    <div style={{ padding: '20px', backgroundColor: '#f9f9f9', minHeight:'100vh' }}>
+      
+      {/* 1. 상단: 교수진 관리 */}
+      <div style={{ backgroundColor: 'white', padding: '20px', borderRadius: '8px', marginBottom: '20px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
+        <h3 style={{ color: '#d35400', borderBottom:'2px solid #eee', paddingBottom:'10px' }}>👥 교수진 관리</h3>
         <div style={{ display: 'flex', gap: '10px', marginBottom: '15px' }}>
-          <input type="text" placeholder="교수님 성함" value={newProfName} onChange={(e) => setNewProfName(e.target.value)} style={{ padding: '8px', border: '1px solid #ccc', borderRadius: '4px' }} />
-          <button onClick={handleAddProfessor} style={{ padding: '8px 16px', backgroundColor: '#333', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer' }}>추가</button>
+          <input 
+            value={newProfName}
+            onChange={(e) => setNewProfName(e.target.value)}
+            placeholder="교수님 성함 입력"
+            style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '4px' }}
+          />
+          <button onClick={addProfessor} style={{ backgroundColor: '#333', color: 'white', border: 'none', padding: '8px 15px', borderRadius: '4px', cursor: 'pointer' }}>추가</button>
         </div>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap' }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px' }}>
           {professors.map(p => (
-            <span key={p.id} style={{ padding: '5px 10px', backgroundColor: '#eee', borderRadius: '15px', fontSize: '0.9em', display: 'flex', alignItems: 'center', gap: '5px' }}>
-              {p.name} <button onClick={() => handleDeleteProfessor(p.id)} style={{ border: 'none', background: 'none', cursor: 'pointer', color: 'red', fontWeight: 'bold' }}>x</button>
+            <span key={p.id} style={{ backgroundColor: '#eee', padding: '5px 10px', borderRadius: '15px', fontSize: '0.9rem' }}>
+              {p.name} 
+              <span onClick={() => deleteProfessor(p.id)} style={{ marginLeft: '8px', cursor: 'pointer', color: 'red', fontWeight: 'bold' }}>x</span>
             </span>
           ))}
         </div>
       </div>
 
-      <div style={{ marginBottom: '20px', padding: '20px', backgroundColor: 'white', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-        <h3 style={{ marginTop: 0, color: '#e65100' }}>📘 신규 강의 개설 (직접 입력)</h3>
-        <div style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', alignItems: 'center' }}>
-          <input type="text" placeholder="과목명" value={newCourse.name} onChange={(e) => setNewCourse({...newCourse, name: e.target.value})} style={{ padding: '8px', width: '200px' }} />
-          <button onClick={handleAddCourse} style={{ padding: '8px 16px', backgroundColor: '#ff9800', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight: 'bold' }}>강의 생성</button>
+      {/* 2. 중단: 신규 강의 개설 (입력 폼 강화) */}
+      <div style={{ backgroundColor: '#fff3e0', padding: '20px', borderRadius: '8px', marginBottom: '20px', border: '1px solid #ffe0b2' }}>
+        <h3 style={{ color: '#e65100', marginTop: 0 }}>🆕 신규 강의 개설 (직접 입력)</h3>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '10px', alignItems: 'end' }}>
+          
+          <div style={{ display:'flex', flexDirection:'column' }}>
+            <label style={{fontSize:'0.8rem', fontWeight:'bold', marginBottom:'5px'}}>학과 선택</label>
+            <select 
+              value={newDept} 
+              onChange={(e)=>setNewDept(e.target.value)}
+              style={{ padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
+            >
+              {DEPARTMENTS.map(d => <option key={d} value={d}>{d}</option>)}
+            </select>
+          </div>
+
+          <div style={{ display:'flex', flexDirection:'column' }}>
+            <label style={{fontSize:'0.8rem', fontWeight:'bold', marginBottom:'5px'}}>학년</label>
+            <select 
+              value={newGrade} 
+              onChange={(e)=>setNewGrade(e.target.value)}
+              style={{ padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
+            >
+              <option>1-1</option><option>1-2</option>
+              <option>2-1</option><option>2-2</option>
+              <option>3-1</option><option>3-2</option>
+              <option>4-1</option><option>4-2</option>
+            </select>
+          </div>
+
+          <div style={{ display:'flex', flexDirection:'column', flex: 1, minWidth:'200px' }}>
+            <label style={{fontSize:'0.8rem', fontWeight:'bold', marginBottom:'5px'}}>과목명</label>
+            <input 
+              value={newCourseName}
+              onChange={(e)=>setNewCourseName(e.target.value)}
+              placeholder="예: 경영학원론"
+              style={{ padding: '10px', borderRadius: '4px', border: '1px solid #ccc' }}
+            />
+          </div>
+
+          <div style={{ display:'flex', flexDirection:'column' }}>
+            <label style={{fontSize:'0.8rem', fontWeight:'bold', marginBottom:'5px'}}>학점</label>
+            <input 
+              type="number"
+              value={newCredits}
+              onChange={(e)=>setNewCredits(e.target.value)}
+              style={{ padding: '10px', borderRadius: '4px', border: '1px solid #ccc', width:'60px' }}
+            />
+          </div>
+
+          <div style={{ display:'flex', flexDirection:'column' }}>
+            <label style={{fontSize:'0.8rem', fontWeight:'bold', marginBottom:'5px'}}>분반 수</label>
+            <input 
+              type="number"
+              min="1"
+              value={newSections}
+              onChange={(e)=>setNewSections(e.target.value)}
+              style={{ padding: '10px', borderRadius: '4px', border: '1px solid #ccc', width:'60px' }}
+            />
+          </div>
+
+          <button 
+            onClick={handleAddCourse}
+            style={{ padding: '10px 20px', backgroundColor: '#ff9800', color: 'white', border: 'none', borderRadius: '4px', cursor: 'pointer', fontWeight:'bold', height:'40px' }}
+          >
+            + 강의 생성
+          </button>
         </div>
       </div>
 
-      <div style={{ overflowX: 'auto', backgroundColor: 'white', borderRadius: '8px', boxShadow: '0 2px 4px rgba(0,0,0,0.1)' }}>
-        <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: '800px' }}>
+      {/* 3. 하단: 강의 목록 (수정 기능 추가) */}
+      <div style={{ overflowX: 'auto', backgroundColor: 'white', borderRadius: '8px', boxShadow: '0 2px 5px rgba(0,0,0,0.05)' }}>
+        <table style={{ width: '100%', borderCollapse: 'collapse', textAlign: 'center' }}>
           <thead>
-            <tr style={{ borderBottom: '2px solid #ef6c00', textAlign: 'center', backgroundColor: '#ffe0b2', color: '#bf360c' }}>
-              <th style={{ padding: '12px' }}>학년</th>
-              <th style={{ padding: '12px' }}>학과</th>
-              <th style={{ padding: '12px', textAlign: 'left' }}>과목명</th>
-              <th style={{ padding: '12px' }}>분반 수</th>
-              <th style={{ padding: '12px', textAlign: 'left' }}>언어 설정</th>
+            <tr style={{ backgroundColor: '#f5f5f5', borderBottom: '2px solid #ddd', color: '#555' }}>
+              <th style={{ padding: '15px', width:'60px' }}>관리</th>
+              <th style={{ padding: '15px' }}>학년</th>
+              <th style={{ padding: '15px' }}>학과</th>
+              <th style={{ padding: '15px' }}>과목명</th>
+              <th style={{ padding: '15px' }}>학점</th>
+              <th style={{ padding: '15px' }}>분반 설정</th>
+              <th style={{ padding: '15px' }}>언어 설정</th>
             </tr>
           </thead>
           <tbody>
-            {lectures.map((lecture) => (
-              <tr key={lecture.id} style={{ borderBottom: '1px solid #eee', textAlign: 'center', height: '50px' }}>
-                <td>{lecture.grade}</td>
-                <td style={{ fontSize: '0.9em', color: '#666' }}>{lecture.department}</td>
-                <td style={{ textAlign: 'left', fontWeight: 'bold' }}>{lecture.name}</td>
-                <td>
-                  <input type="number" min="1" value={lecture.totalSections} onChange={(e) => handleSectionCountChange(lecture.id, e.target.value)} style={{ width: '40px', textAlign: 'center', fontWeight: 'bold', color: '#e65100' }} />
-                </td>
-                <td style={{ textAlign: 'left' }}>
-                  <div style={{ display: 'flex', gap: '5px' }}>
-                    {Array.from({ length: lecture.totalSections }, (_, i) => i + 1).map(secNum => (
-                      <select key={secNum} value={lecture.languageMap[secNum] || "영어"} onChange={(e) => handleLanguageChange(lecture.id, secNum, e.target.value)} style={{ fontSize: '0.8em' }}>
-                        {languages.map(l => <option key={l} value={l}>{l}</option>)}
-                      </select>
-                    ))}
-                  </div>
-                </td>
-              </tr>
-            ))}
+            {courses.map(course => {
+              const isEditing = editingId === course.id;
+              
+              return (
+                <tr key={course.id} style={{ borderBottom: '1px solid #eee' }}>
+                  
+                  {/* (1) 관리 버튼 (수정/삭제) */}
+                  <td style={{ padding: '10px' }}>
+                    {isEditing ? (
+                      <div style={{display:'flex', gap:'5px', flexDirection:'column'}}>
+                         <button onClick={() => saveEditing(course.id)} style={{fontSize:'0.8rem', background:'#4caf50', color:'white', border:'none', padding:'4px', borderRadius:'3px', cursor:'pointer'}}>저장</button>
+                         <button onClick={() => setEditingId(null)} style={{fontSize:'0.8rem', background:'#9e9e9e', color:'white', border:'none', padding:'4px', borderRadius:'3px', cursor:'pointer'}}>취소</button>
+                      </div>
+                    ) : (
+                      <div style={{display:'flex', gap:'5px', flexDirection:'column'}}>
+                        <button onClick={() => startEditing(course)} style={{fontSize:'0.8rem', background:'#2196f3', color:'white', border:'none', padding:'4px', borderRadius:'3px', cursor:'pointer'}}>수정</button>
+                        <button onClick={() => handleDeleteCourse(course.id)} style={{fontSize:'0.8rem', background:'#ff5722', color:'white', border:'none', padding:'4px', borderRadius:'3px', cursor:'pointer'}}>삭제</button>
+                      </div>
+                    )}
+                  </td>
+
+                  {/* (2) 학년, 학과, 과목명, 학점 (수정 모드 시 Input으로 변신) */}
+                  <td>
+                    {isEditing ? 
+                      <input value={editForm.targetGrade} onChange={(e)=>setEditForm({...editForm, targetGrade:e.target.value})} style={{width:'40px', padding:'5px'}} /> : 
+                      course.targetGrade}
+                  </td>
+                  <td>
+                    {isEditing ? 
+                      <select value={editForm.department} onChange={(e)=>setEditForm({...editForm, department:e.target.value})} style={{width:'100%', padding:'5px'}}>
+                         {DEPARTMENTS.map(d=><option key={d} value={d}>{d}</option>)}
+                      </select> : 
+                      <span style={{fontSize:'0.9rem', color:'#666'}}>{course.department}</span>}
+                  </td>
+                  <td style={{ fontWeight: 'bold', color: '#333' }}>
+                    {isEditing ? 
+                      <input value={editForm.courseName} onChange={(e)=>setEditForm({...editForm, courseName:e.target.value})} style={{width:'100%', padding:'5px'}} /> : 
+                      course.courseName}
+                  </td>
+                  <td>
+                    {isEditing ? 
+                      <input type="number" value={editForm.credits} onChange={(e)=>setEditForm({...editForm, credits:e.target.value})} style={{width:'40px', padding:'5px'}} /> : 
+                      course.credits}
+                  </td>
+
+                  {/* (3) 분반 수 조절 (기존 로직 유지) */}
+                  <td>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '5px' }}>
+                      <button onClick={() => updateSectionCount(course.id, course.sectionInfo?.total || 1, -1)} style={{ cursor: 'pointer' }}>-</button>
+                      <span style={{ fontWeight: 'bold' }}>{course.sectionInfo?.total || 1}</span>
+                      <button onClick={() => updateSectionCount(course.id, course.sectionInfo?.total || 1, 1)} style={{ cursor: 'pointer' }}>+</button>
+                    </div>
+                  </td>
+
+                  {/* (4) 언어 설정 (기존 로직 유지) */}
+                  <td>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', alignItems: 'center' }}>
+                      {Array.from({ length: course.sectionInfo?.total || 1 }, (_, i) => i + 1).map(sec => (
+                        <select 
+                          key={sec}
+                          value={course.languageMap?.[sec] || "영어"}
+                          onChange={(e) => updateLanguage(course, sec, e.target.value)}
+                          style={{ fontSize: '0.8rem', padding: '2px', border: '1px solid #ccc', borderRadius: '3px' }}
+                        >
+                          <option>한국어</option>
+                          <option>영어</option>
+                          <option>중국어</option>
+                        </select>
+                      ))}
+                    </div>
+                  </td>
+
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

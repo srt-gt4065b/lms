@@ -1,49 +1,88 @@
 // src/App.js
 import React, { useState } from 'react';
 import CourseList from './CourseList';
-import AdminPage from './AdminPage';
-import './App.css';
+import AdminPage from './AdminPage';     // (기존 유지)
+import SummaryPage from './SummaryPage';
 
 function App() {
-  const [currentMode, setCurrentMode] = useState('professor');
+  const [currentPage, setCurrentPage] = useState('list');
 
-  // ★ 비밀번호 확인 함수
-  const handleAdminAccess = () => {
-    const password = window.prompt("관리자 비밀번호를 입력하세요:");
-    if (password === "2161") {
-      setCurrentMode('admin');
-    } else if (password !== null) {
-      alert("비밀번호가 틀렸습니다!");
-    }
+  // 1. 년도/학기 선택 상태 (기본값: 2026년 1학기)
+  const [year, setYear] = useState("2026");
+  const [term, setTerm] = useState("spring");
+
+  // DB 컬렉션 이름 조합 (예: 2026_spring)
+  const semesterId = `${year}_${term}`;
+
+  // 화면 전환 함수
+  const handleNavigate = (page) => {
+    setCurrentPage(page);
   };
 
   return (
-    <div className="App">
-      <nav style={{ padding: '10px', backgroundColor: '#333', color: 'white', display: 'flex', gap: '20px', alignItems: 'center' }}>
-        <h3 style={{ margin: 0, paddingLeft: '10px' }}>🏫 강의 배정 시스템</h3>
+    <div style={{ fontFamily: 'sans-serif' }}>
+      
+      {/* 상단 통합 컨트롤 바 (년도/학기 선택) */}
+      <div style={{ 
+        backgroundColor: '#333', color: 'white', padding: '15px 20px', 
+        display: 'flex', justifyContent: 'space-between', alignItems: 'center' 
+      }}>
+        <div style={{ display:'flex', gap:'10px', alignItems:'center' }}>
+          <span style={{ fontSize:'1.2rem', fontWeight:'bold' }}>📅 학기 설정:</span>
+          
+          {/* 년도 선택 */}
+          <select 
+            value={year} 
+            onChange={(e) => setYear(e.target.value)}
+            style={{ padding:'5px', borderRadius:'4px', fontWeight:'bold' }}
+          >
+            <option value="2025">2025년</option>
+            <option value="2026">2026년</option>
+            <option value="2027">2027년</option>
+            <option value="2028">2028년</option>
+          </select>
+
+          {/* 학기 선택 */}
+          <select 
+            value={term} 
+            onChange={(e) => setTerm(e.target.value)}
+            style={{ padding:'5px', borderRadius:'4px', fontWeight:'bold' }}
+          >
+            <option value="spring">1학기 (Spring)</option>
+            <option value="summer">여름학기 (Summer)</option>
+            <option value="fall">2학기 (Fall)</option>
+            <option value="winter">겨울학기 (Winter)</option>
+          </select>
+
+          <span style={{ marginLeft:'10px', color:'#aaa', fontSize:'0.9rem' }}>
+            (현재 DB: {semesterId})
+          </span>
+        </div>
+      </div>
+
+      {/* 메인 화면 영역 */}
+      <div style={{ padding: '0' }}>
+        {currentPage === 'list' && (
+          // semesterId를 자식에게 전달!
+          <CourseList onNavigate={handleNavigate} semesterId={semesterId} />
+        )}
         
-        <button 
-          onClick={() => setCurrentMode('professor')}
-          style={{ 
-            padding: '8px 16px', cursor: 'pointer', border: 'none', borderRadius: '4px',
-            backgroundColor: currentMode === 'professor' ? '#2196F3' : '#555', color: 'white', fontWeight: 'bold'
-          }}>
-          교수용 (신청)
-        </button>
+        {currentPage === 'admin' && (
+          <div style={{ padding: '20px' }}>
+             <button 
+              onClick={() => setCurrentPage('list')}
+              style={{ marginBottom:'20px', padding:'10px', cursor:'pointer', border:'1px solid #ccc', background:'#fff', borderRadius:'5px' }}
+            >
+              ⬅️ 메인으로 돌아가기
+            </button>
+            {/* AdminPage도 semesterId가 필요하다면 전달해야 함 */}
+            <AdminPage semesterId={semesterId} />
+          </div>
+        )}
 
-        {/* ★ 클릭 시 비밀번호 함수 실행 */}
-        <button 
-          onClick={handleAdminAccess}
-          style={{ 
-            padding: '8px 16px', cursor: 'pointer', border: 'none', borderRadius: '4px',
-            backgroundColor: currentMode === 'admin' ? '#ff9800' : '#555', color: 'white', fontWeight: 'bold'
-          }}>
-          관리자용 (설정)
-        </button>
-      </nav>
-
-      <div style={{ maxWidth: '1200px', margin: '0 auto' }}>
-        {currentMode === 'professor' ? <CourseList /> : <AdminPage />}
+        {currentPage === 'summary' && (
+          <SummaryPage onNavigate={handleNavigate} semesterId={semesterId} />
+        )}
       </div>
     </div>
   );
