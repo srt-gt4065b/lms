@@ -68,3 +68,10 @@ test('KR 화면의 과목명·학과명은 그대로다', () => {
   expect(screen.getAllByText('AI경영학과')).toHaveLength(2);
   expect(screen.queryByText('Business Statistics')).toBeNull();
 });
+
+test('과목 카드 배경색이 학년에 따라 적용된다', () => {
+  render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
+  const card = (name) => screen.getByText(name).closest('[data-testid="course-card"]');
+  expect(card('Test')).toHaveStyle({ backgroundColor: '#2e7d32' });
+  expect(card('표에없는과목')).toHaveStyle({ backgroundColor: '#546e7a' });
+});

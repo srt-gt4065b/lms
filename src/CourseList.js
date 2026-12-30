@@ -106,14 +106,14 @@ const CourseList = ({ onNavigate, semesterId }) => {
     return deptMatch && langMatch;
   });
 
-  // 학년별 배지 색상
-  const getGradeBadgeColor = (grade) => {
+  // 학년별 카드 배경색 (흰 글자가 잘 읽히는 진한 원색)
+  const getGradeColor = (grade) => {
     switch(grade) {
-      case 1: return '#4caf50'; // 초록 (1학년)
-      case 2: return '#2196f3'; // 파랑 (2학년)
-      case 3: return '#9c27b0'; // 보라 (3학년)
-      case 4: return '#ff9800'; // 주황 (4학년)
-      default: return '#9e9e9e'; // 회색 (기타)
+      case 1: return '#2e7d32'; // 초록 (1학년)
+      case 2: return '#1565c0'; // 파랑 (2학년)
+      case 3: return '#7b1fa2'; // 보라 (3학년)
+      case 4: return '#c93c0c'; // 주황 (4학년)
+      default: return '#546e7a'; // 회색 (기타)
     }
   };
 
@@ -168,18 +168,18 @@ const CourseList = ({ onNavigate, semesterId }) => {
         gap: '15px' 
       }}>
         {filteredLectures.map(lecture => (
-          <div key={lecture.id} style={{ 
-            border: '1px solid #e0e0e0', 
+          <div key={lecture.id} data-testid="course-card" style={{ 
+            border: 'none', 
             borderRadius: '8px', 
             padding: '12px',
-            backgroundColor: 'white', 
-            boxShadow: '0 2px 4px rgba(0,0,0,0.05)',
+            backgroundColor: getGradeColor(lecture.grade), 
+            boxShadow: '0 2px 6px rgba(0,0,0,0.2)',
             display: 'flex',
             flexDirection: 'column'
           }}>
             {/* 상단: 학과 + 학년 배지 */}
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', marginBottom: '8px' }}>
-                <span style={{ fontSize: '0.75em', color: '#666', background: '#f0f0f0', padding: '2px 6px', borderRadius: '4px' }}>
+                <span style={{ fontSize: '0.75em', color: '#333', background: 'rgba(255,255,255,0.9)', padding: '2px 6px', borderRadius: '4px' }}>
                     {deptLabel(lecture.department)}
                 </span>
                 
@@ -187,8 +187,8 @@ const CourseList = ({ onNavigate, semesterId }) => {
                 {lecture.grade && lecture.grade !== 99 && (
                     <span style={{ 
                         fontSize: '0.75em', 
-                        color: 'white', 
-                        background: getGradeBadgeColor(lecture.grade), 
+                        color: getGradeColor(lecture.grade), 
+                        background: 'white', 
                         padding: '2px 6px', 
                         borderRadius: '4px',
                         fontWeight: 'bold',
@@ -200,20 +200,20 @@ const CourseList = ({ onNavigate, semesterId }) => {
                 )}
             </div>
 
-            <h3 style={{ margin: '0 0 5px 0', color: '#333', fontSize: '1.1rem', lineHeight: '1.3', wordBreak: 'keep-all' }}>
+            <h3 style={{ margin: '0 0 5px 0', color: 'white', fontSize: '1.1rem', lineHeight: '1.3', wordBreak: 'keep-all' }}>
                 {courseLabel(lecture.courseName).en}
             </h3>
             {courseLabel(lecture.courseName).ko && (
-                <div style={{ margin: '0 0 5px 0', color: '#777', fontSize: '0.8em', wordBreak: 'keep-all' }}>
+                <div style={{ margin: '0 0 5px 0', color: 'white', fontSize: '0.8em', wordBreak: 'keep-all' }}>
                     {courseLabel(lecture.courseName).ko}
                 </div>
             )}
             
-            <p style={{ color: '#666', fontSize: '0.85em', margin: '0 0 10px 0' }}>
+            <p style={{ color: 'white', fontSize: '0.85em', margin: '0 0 10px 0' }}>
                 {lecture.credits}{ui.credit} | {ui.est} {lecture.estStudents}{ui.students}
             </p>
             
-            <div style={{ height: '1px', background: '#eee', margin: '5px 0 10px 0' }}></div>
+            <div style={{ height: '1px', background: 'rgba(255,255,255,0.4)', margin: '5px 0 10px 0' }}></div>
             
             <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', flex: 1 }}>
               {Array.from({ length: lecture.sectionInfo?.total || 1 }, (_, i) => i + 1).map(sec => {
@@ -249,7 +249,7 @@ const CourseList = ({ onNavigate, semesterId }) => {
                                 background: 'white'
                             }}>{langLabel}</span>
                         </div>
-                        <div style={{fontSize:'0.75em', color:'#888', maxWidth: '100px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
+                        <div style={{fontSize:'0.75em', color:'#555', maxWidth: '100px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis'}}>
                             {applicants.length > 0 ? applicants.join(", ") : "-"}
                         </div>
                       </div>
