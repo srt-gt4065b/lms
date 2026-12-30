@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { collection, onSnapshot, doc, updateDoc, arrayUnion, arrayRemove, query } from 'firebase/firestore'; // orderBy 제거 (클라이언트 정렬 사용)
 import { db } from './firebase';
 import { findCourseEn, deptEn } from './englishNames';
+import { sectionLanguage } from './workload';
 
 // props에 semesterId 추가
 const CourseList = ({ onNavigate, semesterId }) => {
@@ -16,9 +17,9 @@ const CourseList = ({ onNavigate, semesterId }) => {
 
   // 다국어 설정
   const t = {
-    KO: { title: "강의 희망 신청", profName: "교수님 성함", selectPlace: "-- 선택하세요 --", filterDept: "학과 필터", filterLang: "강의 언어 필터", all: "전체", korean: "한국어", english: "영어", chinese: "중국어", grade: "학년", credit: "학점", est: "예상", students: "명", noDesc: "설명 없음", section: "분반", applicant: "신청자", cancel: "취소 X", apply: "+ 신청", noResult: "강의가 없습니다.", alertNoName: "교수님 성함을 먼저 선택해주세요!", unknown: "미정" },
-    EN: { title: "Course Application", profName: "Professor Name", selectPlace: "-- Select Name --", filterDept: "Department Filter", filterLang: "Language", all: "All", korean: "Korean", english: "English", chinese: "Chinese", grade: "Year", credit: "Credits", est: "Est.", students: "students", noDesc: "No description.", section: "Sec", applicant: "Applicants", cancel: "Cancel X", apply: "+ Apply", noResult: "No courses found.", alertNoName: "Please select your name first!", unknown: "TBD" },
-    CN: { title: "授课申请", profName: "教授姓名", selectPlace: "-- 请选择 --", filterDept: "学科筛选", filterLang: "授课语言", all: "全部", korean: "韩语", english: "英语", chinese: "中文", grade: "年级", credit: "学分", est: "预计", students: "人", noDesc: "暂无说明。", section: "分班", applicant: "申请人", cancel: "取消 X", apply: "+ 申请", noResult: "未找到课程。", alertNoName: "请先选择您的姓名！", unknown: "未定" }
+    KO: { title: "강의 희망 신청", profName: "교수님 성함", selectPlace: "-- 선택하세요 --", filterDept: "학과 필터", filterLang: "강의 언어 필터", all: "전체", korean: "한국어", english: "영어", chinese: "중국어", grade: "학년", credit: "학점", est: "예상", students: "명", noDesc: "설명 없음", section: "분반", applicant: "신청자", cancel: "취소 X", apply: "+ 신청", noResult: "강의가 없습니다.", alertNoName: "교수님 성함을 먼저 선택해주세요!" },
+    EN: { title: "Course Application", profName: "Professor Name", selectPlace: "-- Select Name --", filterDept: "Department Filter", filterLang: "Language", all: "All", korean: "Korean", english: "English", chinese: "Chinese", grade: "Year", credit: "Credits", est: "Est.", students: "students", noDesc: "No description.", section: "Sec", applicant: "Applicants", cancel: "Cancel X", apply: "+ Apply", noResult: "No courses found.", alertNoName: "Please select your name first!" },
+    CN: { title: "授课申请", profName: "教授姓名", selectPlace: "-- 请选择 --", filterDept: "学科筛选", filterLang: "授课语言", all: "全部", korean: "韩语", english: "英语", chinese: "中文", grade: "年级", credit: "学分", est: "预计", students: "人", noDesc: "暂无说明。", section: "分班", applicant: "申请人", cancel: "取消 X", apply: "+ 申请", noResult: "未找到课程。", alertNoName: "请先选择您的姓名！" }
   };
   const ui = t[uiLang]; 
 
@@ -100,7 +101,7 @@ const CourseList = ({ onNavigate, semesterId }) => {
   const allDepartments = ["ALL", ...new Set(lectures.map(l => l.department))];
   const filteredLectures = lectures.filter(lecture => {
     const deptMatch = selectedDept === "ALL" || lecture.department === selectedDept;
-    const sectionLangs = Object.values(lecture.languageMap);
+    const sectionLangs = Array.from({ length: lecture.sectionInfo?.total || 1 }, (_, i) => sectionLanguage(lecture, i + 1));
     let langMatch = selectedLang === "ALL" ? true : sectionLangs.includes(selectedLang);
     return deptMatch && langMatch;
   });
@@ -218,7 +219,7 @@ const CourseList = ({ onNavigate, semesterId }) => {
               {Array.from({ length: lecture.sectionInfo?.total || 1 }, (_, i) => i + 1).map(sec => {
                 const applicants = lecture.applicants?.[sec] || [];
                 const isApplied = applicants.includes(myId);
-                const lang = lecture.languageMap?.[sec] || ui.unknown;
+                const lang = sectionLanguage(lecture, sec);
                 // DB 값(한국어/영어/중국어)을 현재 화면 언어로 표시
                 const langLabel = { '한국어': ui.korean, '영어': ui.english, '중국어': ui.chinese }[lang] || lang;
                 

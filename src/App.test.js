@@ -43,9 +43,9 @@ test('강의배정현황 탭에 신청자가 없는 분반만 나오고 필터�
   fireEvent.click(screen.getByText('2. 강의배정현황'));
   const rows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
     .map((r) => within(r).getAllByRole('cell').slice(1, 4).map((c) => c.textContent));
-  expect(rows()).toEqual([['경영통계', '1분반', '미정'], ['관리경제', '2분반', '영어'], ['관리경제', '3분반', '중국어']]);
+  expect(rows()).toEqual([['경영통계', '1분반', '영어'], ['관리경제', '2분반', '영어'], ['관리경제', '3분반', '중국어']]);
   fireEvent.change(screen.getByLabelText('강의 언어'), { target: { value: '영어' } });
-  expect(rows()).toEqual([['관리경제', '2분반', '영어']]);
+  expect(rows()).toEqual([['경영통계', '1분반', '영어'], ['관리경제', '2분반', '영어']]);
   fireEvent.click(screen.getByText('교수별 시수'));
   expect(screen.getByLabelText('김형태 책임시수')).toBeInTheDocument();
 });

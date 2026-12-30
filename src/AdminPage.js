@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { collection, onSnapshot, doc, updateDoc, deleteDoc, addDoc, query, orderBy } from 'firebase/firestore';
 import { db } from './firebase';
+import { sectionLanguage } from './workload';
 
 // 학과 목록 (필요시 추가/수정하세요)
 const DEPARTMENTS = [
@@ -321,7 +322,7 @@ const AdminPage = ({ semesterId }) => {
                       {Array.from({ length: course.sectionInfo?.total || 1 }, (_, i) => i + 1).map(sec => (
                         <select 
                           key={sec}
-                          value={course.languageMap?.[sec] || "영어"}
+                          value={sectionLanguage(course, sec)}
                           onChange={(e) => updateLanguage(course, sec, e.target.value)}
                           style={{ fontSize: '0.8rem', padding: '2px', border: '1px solid #ccc', borderRadius: '3px' }}
                         >

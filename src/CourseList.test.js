@@ -21,9 +21,9 @@ jest.mock('firebase/firestore', () => {
 });
 
 test.each([
-  ['🇰🇷', ['한국어', '영어', '중국어', '미정']],
-  ['🇺🇸', ['Korean', 'English', 'Chinese', 'TBD']],
-  ['🇨🇳', ['韩语', '英语', '中文', '未定']],
+  ['🇰🇷', ['한국어', '영어', '중국어']],
+  ['🇺🇸', ['Korean', 'English', 'Chinese']],
+  ['🇨🇳', ['韩语', '英语', '中文']],
 ])('%s 화면에서 분반 강의언어 배지가 번역된다', (flag, labels) => {
   render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
   fireEvent.click(screen.getByText(flag));
@@ -34,8 +34,17 @@ test('US 화면에서도 언어 필터(EN)가 그대로 동작한다', () => {
   render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
   fireEvent.click(screen.getByText('🇺🇸'));
   fireEvent.click(screen.getByText('EN'));
-  expect(screen.getByText('English')).toBeInTheDocument();
+  expect(screen.getAllByText('English').length).toBeGreaterThan(0);
   expect(screen.queryByText('Korean')).toBeNull();
+});
+
+test('언어가 저장되지 않은 분반은 관리자 화면과 같이 영어로 표시되고 영어 필터에도 나온다', () => {
+  render(<CourseList onNavigate={() => {}} semesterId="2026_spring" />);
+  expect(screen.queryByText('미정')).toBeNull();
+  fireEvent.click(screen.getByText('EN'));
+  // 언어 정보가 없는 3과목 + Test의 2·4분반
+  expect(screen.getAllByText('영어')).toHaveLength(5);
+  expect(screen.getAllByRole('heading', { level: 3 })).toHaveLength(4);
 });
 
 test('US 화면에서 과목명·학과명이 영문으로, 한글명은 작게 함께 표시된다', () => {

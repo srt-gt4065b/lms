@@ -1,5 +1,9 @@
 // 교수별 책임시수/배정시수 계산 (화면과 분리된 순수 함수)
 export const DEFAULT_HOURS = 9;
+export const DEFAULT_LANGUAGE = '영어';
+
+// 분반 강의언어. 저장된 값이 없으면 모든 화면에서 같은 기본값을 사용합니다.
+export const sectionLanguage = (course, sec) => course.languageMap?.[sec] || DEFAULT_LANGUAGE;
 
 const cleanName = (name) => String(name ?? '').trim();
 
@@ -83,7 +87,7 @@ export const unassignedSections = (courses) => {
         courseName: cleanName(course.courseName),
         department: course.department || '기타',
         grade: course.targetGrade || '-',
-        language: course.languageMap?.[sec] || '미정',
+        language: sectionLanguage(course, sec),
         hours: courseHours(course),
         assigned,
       });
