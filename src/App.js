@@ -1,8 +1,7 @@
 // src/App.js
 import React, { useState } from 'react';
 import CourseList from './CourseList';
-import AdminPage from './AdminPage';     // (기존 유지)
-import SummaryPage from './SummaryPage';
+import AdminScreen from './AdminScreen';
 
 function App() {
   const [currentPage, setCurrentPage] = useState('list');
@@ -68,20 +67,7 @@ function App() {
         )}
         
         {currentPage === 'admin' && (
-          <div style={{ padding: '20px' }}>
-             <button 
-              onClick={() => setCurrentPage('list')}
-              style={{ marginBottom:'20px', padding:'10px', cursor:'pointer', border:'1px solid #ccc', background:'#fff', borderRadius:'5px' }}
-            >
-              ⬅️ 메인으로 돌아가기
-            </button>
-            {/* AdminPage도 semesterId가 필요하다면 전달해야 함 */}
-            <AdminPage semesterId={semesterId} />
-          </div>
-        )}
-
-        {currentPage === 'summary' && (
-          <SummaryPage onNavigate={handleNavigate} semesterId={semesterId} />
+          <AdminScreen onNavigate={handleNavigate} semesterId={semesterId} />
         )}
       </div>
     </div>

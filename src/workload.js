@@ -69,3 +69,28 @@ export const summarize = (professors, courses) => {
     outside: [...outside].map(([name, items]) => ({ name, hours: items.reduce((s, i) => s + i.hours, 0) })),
   };
 };
+
+// 신청(배정)된 교수가 한 명도 없는 분반 목록. 학년 -> 과목명 -> 분반 순
+export const unassignedSections = (courses) => {
+  const sections = [];
+  courses.forEach((course) => {
+    const total = course.sectionInfo?.total || 1;
+    for (let sec = 1; sec <= total; sec += 1) {
+      const assigned = (course.applicants?.[sec] || []).some((name) => cleanName(name));
+      sections.push({
+        key: `${course.id}-${sec}`,
+        section: sec,
+        courseName: cleanName(course.courseName),
+        department: course.department || '기타',
+        grade: course.targetGrade || '-',
+        language: course.languageMap?.[sec] || '미정',
+        hours: courseHours(course),
+        assigned,
+      });
+    }
+  });
+  const list = sections.filter((s) => !s.assigned).sort((a, b) =>
+    a.grade.localeCompare(b.grade) || a.courseName.localeCompare(b.courseName, 'ko')
+    || a.key.localeCompare(b.key, undefined, { numeric: true }));
+  return { list, total: sections.length };
+};

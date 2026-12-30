@@ -1,10 +1,12 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { collection, onSnapshot, query, orderBy, doc, updateDoc } from 'firebase/firestore';
 import { db } from './firebase';
-import { summarize } from './workload';
+import { summarize, unassignedSections } from './workload';
 import WorkloadView from './WorkloadView';
+import UnassignedView from './UnassignedView';
 
-const SummaryPage = ({ onNavigate, semesterId }) => {
+const SummaryPage = ({ semesterId }) => {
+  const [view, setView] = useState('unassigned');
   const [professors, setProfessors] = useState(null);
   const [courseData, setCourseData] = useState(null); // { semesterId, list }
 
@@ -15,11 +17,13 @@ const SummaryPage = ({ onNavigate, semesterId }) => {
 
   // 선택한 학기의 강의
   useEffect(() => onSnapshot(collection(db, "semesters", semesterId, "courses"), (snap) => {
-    setCourseData({ semesterId, list: snap.docs.map((d) => d.data()) });
+    setCourseData({ semesterId, list: snap.docs.map((d) => ({ ...d.data(), id: d.id })) });
   }), [semesterId]);
 
   const ready = professors && courseData?.semesterId === semesterId;
   const summary = useMemo(() => (ready ? summarize(professors, courseData.list) : null), [ready, professors, courseData]);
+
+  const unassigned = useMemo(() => (ready ? unassignedSections(courseData.list) : null), [ready, courseData]);
 
   const handleResponsibilityChange = async (profId, value) => {
     try {
@@ -31,10 +35,13 @@ const SummaryPage = ({ onNavigate, semesterId }) => {
 
   return (
     <div className="wl">
-      <button type="button" className="wl-back" onClick={() => onNavigate('list')}>⬅️ 메인으로 돌아가기</button>
-      {summary
-        ? <WorkloadView title={`${semesterId} 교수별 시수 현황`} {...summary} onChangeResponsibility={handleResponsibilityChange} />
-        : <p className="wl-note">불러오는 중...</p>}
+      <div className="wl-tabs">
+        <button type="button" aria-pressed={view === 'unassigned'} onClick={() => setView('unassigned')}>미배정 강좌{unassigned ? ` ${unassigned.list.length}` : ''}</button>
+        <button type="button" aria-pressed={view === 'workload'} onClick={() => setView('workload')}>교수별 시수</button>
+      </div>
+      {!ready && <p className="wl-note">불러오는 중...</p>}
+      {ready && view === 'unassigned' && <UnassignedView title={`${semesterId} 미배정 강좌`} {...unassigned} />}
+      {ready && view === 'workload' && <WorkloadView title={`${semesterId} 교수별 시수 현황`} {...summary} onChangeResponsibility={handleResponsibilityChange} />}
     </div>
   );
 };

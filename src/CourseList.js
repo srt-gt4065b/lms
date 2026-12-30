@@ -29,9 +29,7 @@ const CourseList = ({ onNavigate, semesterId }) => {
   const handleAdminAccess = () => {
     const password = prompt("🔐 관리자 비밀번호:");
     if (password === "1230") {
-      const choice = prompt("1. 관리자 모드\n2. 시수 현황 (통계)");
-      if (choice === "1") onNavigate('admin');
-      else if (choice === "2") onNavigate('summary');
+      onNavigate('admin');
     } else if (password !== null) alert("비밀번호 오류");
   };
 
