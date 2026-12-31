@@ -46,9 +46,11 @@
   .wl td.bar { order: 1; padding: 4px 0; }
   .wl td.courses { order: 2; }
 }
-.wl-tabs { display: flex; gap: 6px; }
+.wl-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
 .wl-tabs button { padding: 8px 16px; border: 1px solid #ccc; border-radius: 6px; background: #fff; }
 .wl-tabs button[aria-pressed="true"] { background: #e3f0fd; border-color: #1757ac; color: #1757ac; font-weight: 600; }
+.wl-tabs .wl-excel { margin-left: auto; background: #1d7044; border-color: #1d7044; color: #fff; font-weight: 600; }
+.wl-tabs .wl-excel:disabled { opacity: .5; cursor: default; }
 .wl-scroll { overflow-x: auto; }
 .wl table.wl-unassigned { display: table; table-layout: auto; min-width: 640px; }
 .wl table.wl-unassigned thead { display: table-header-group; }
